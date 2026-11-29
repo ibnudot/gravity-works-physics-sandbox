@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravity Works — Physics Sandbox</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #20242e;
+    font-family: "Segoe UI", system-ui, sans-serif; color: #e8e3d3; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  #topbar { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center;
+    gap: 10px; padding: 8px 12px; background: rgba(16,18,24,0.88); border-bottom: 1px solid #3a4050;
+    z-index: 5; flex-wrap: wrap; }
+  #topbar .logo { font-weight: 800; font-size: 19px; letter-spacing: 0.5px; color: #f2b134; white-space: nowrap; }
+  #topbar .logo span { color: #e8e3d3; font-weight: 400; font-size: 13px; }
+  #challenges { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { font: inherit; color: #e8e3d3; background: #2e3442; border: 1px solid #4a5064;
+    border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #3a4152; }
+  button.active { background: #f2b134; color: #20242e; border-color: #f2b134; font-weight: 700; }
+  #topbar .spacer { flex: 1; }
+
+  #toolbar { position: fixed; left: 12px; top: 64px; display: flex; flex-direction: column; gap: 6px;
+    background: rgba(16,18,24,0.88); border: 1px solid #3a4050; border-radius: 10px; padding: 10px;
+    z-index: 5; width: 132px; }
+  #toolbar h3 { margin: 0 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #9aa3b5; }
+  #toolbar .tool { text-align: left; font-size: 14px; }
+  #toolbar .tool.active { background: #f2b134; color: #20242e; }
+
+  #hud { position: fixed; left: 160px; top: 64px; right: 12px; z-index: 4; pointer-events: none; }
+  #hud .card { display: inline-block; background: rgba(16,18,24,0.82); border: 1px solid #3a4050;
+    border-radius: 8px; padding: 8px 12px; margin-right: 8px; font-size: 14px; }
+  #hud-challenge { font-weight: 800; color: #f2b134; }
+  #hud-balls { font-weight: 700; color: #e4572e; }
+  #gravity-row { display: inline-flex; align-items: center; gap: 6px; }
+  #gravity { width: 110px; accent-color: #f2b134; }
+
+  #hintbar { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(16,18,24,0.85); border: 1px solid #3a4050; border-radius: 8px;
+    padding: 7px 14px; font-size: 13.5px; z-index: 5; white-space: nowrap; max-width: 92vw;
+    overflow: hidden; text-overflow: ellipsis; }
+  #hintbar b { color: #f2b134; }
+
+  #title-screen { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center;
+    justify-content: center; background: rgba(12,14,19,0.78); }
+  #title-screen .panel { text-align: center; max-width: 640px; padding: 36px 44px;
+    background: #232833; border: 1px solid #4a5064; border-radius: 16px; }
+  #title-screen h1 { margin: 0 0 4px; font-size: 46px; color: #f2b134; letter-spacing: 1px; }
+  #title-screen h2 { margin: 0 0 14px; font-size: 17px; font-weight: 400; color: #c8cdd9; }
+  #title-screen p { font-size: 15px; line-height: 1.55; color: #dfe3ea; text-align: left; }
+  #title-screen p b { color: #f2b134; }
+  #btn-play { font-size: 19px; padding: 12px 34px; margin-top: 10px;
+    background: #f2b134; color: #20242e; border: none; font-weight: 800; }
+  #btn-play:hover { background: #ffc94d; }
+  #title-screen .keys { font-size: 12.5px; color: #9aa3b5; margin-top: 14px; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Gravity Works: a physics sandbox. Drag parts, build structures, and solve challenges."></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="topbar">
+  <div class="logo">⚙ GRAVITY WORKS <span>· physics sandbox</span></div>
+  <div id="challenges"></div>
+  <div class="spacer"></div>
+  <button id="btn-pause">⏸ Pause</button>
+  <button id="btn-sound">🔊 Sound</button>
+</div>
+
+<div id="toolbar"><h3>Build &amp; Spawn</h3></div>
+
+<div id="hud">
+  <span class="card"><span id="hud-challenge">Bridge the Gap</span></span>
+  <span class="card"><span id="hud-parts">Parts: 0</span></span>
+  <span class="card" id="hud-balls" style="display:none"></span>
+  <span class="card" id="gravity-row">Gravity
+    <input id="gravity" type="range" min="0" max="2800" value="1400" step="50">
+    <span id="gravity-val">143 m/s²</span>
+  </span>
+  <span class="card" id="hud-timer"></span>
+</div>
+
+<div id="hintbar"><b>How to play:</b> <span id="hud-hint"></span> &nbsp;·&nbsp; Space = pause · R = next challenge · C = clear</div>
+
+<div id="title-screen">
+  <div class="panel">
+    <h1>GRAVITY WORKS</h1>
+    <h2>A physics sandbox — build it, break it, watch it fall.</h2>
+    <p>Drag balls, boxes, planks and motor wheels into the world. Rope them
+    together, pin them to the sky, spring them apart — then set off a bomb and
+    watch your structure collapse in glorious slow physics.</p>
+    <p><b>Three challenges wait for you:</b> bridge the chasm and roll the steel
+    ball into the golden cup, stack a tower above the red line, or knock every
+    crate off its perch with just three balls.</p>
+    <button id="btn-play">▶ Start building</button>
+    <div class="keys">Mouse: build &amp; drag &nbsp;·&nbsp; Keys 1–0: tools &nbsp;·&nbsp; Space: pause &nbsp;·&nbsp; R: next challenge</div>
+  </div>
+</div>
+
+<script src="./src/physics.js"></script>
+<script src="./src/world.js"></script>
+<script src="./src/render.js"></script>
+<script src="./src/audio.js"></script>
+<script src="./src/input.js"></script>
+<script src="./src/config.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>
